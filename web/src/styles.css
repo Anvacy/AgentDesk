@@ -82,7 +82,7 @@ a { color: var(--accent); }
 .sidebar-foot { border-top: 1px solid var(--line); padding: 10px 16px; font-size: 12px; color: var(--muted); }
 
 /* ---------- chat ---------- */
-.center-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.center-col { flex: 1; min-width: 300px; display: flex; flex-direction: column; }
 .banner { background: var(--warn-soft); color: var(--warn); padding: 8px 16px; border-bottom: 1px solid #f0dcae; }
 .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .chat-head { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
@@ -165,7 +165,7 @@ button.chip:hover:not(:disabled) { border-color: var(--accent); }
 
 /* ---------- files ---------- */
 .files { width: 380px; flex: none; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
-.files.wide { width: 56vw; }
+.files.wide { width: 56%; }
 .files-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .files-title { font-weight: 600; }
 .files-actions { display: flex; gap: 6px; }

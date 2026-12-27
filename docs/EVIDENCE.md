@@ -2,7 +2,7 @@
 
 以下内容全部来自一次真实运行（2026-12-26 23:43 – 12-27 00:03，Codex CLI 0.180.0，模型 `linext-5.3-luna`），在浏览器里操作 `docker compose` 启动的工作台完成。原始材料都在 [`evidence/`](evidence/) 下：截图、每个会话的原始事件日志 `events.jsonl`、会话元数据 `meta.json`、Agent 产出的成果文件 `workspace/`。
 
-演示用的输入和提示词见 [`demo/README.md`](../demo/README.md)；[`demo/agentdesk-demo.gif`](../demo/agentdesk-demo.gif) 是操作录屏（录屏工具只保留最后 50 帧，覆盖的是后半段：追问、停止、重启中断）。
+演示用的输入和提示词见 [`demo/README.md`](../demo/README.md)；[`demo/agentdesk-demo.mp4`](../demo/agentdesk-demo.mp4) 是之后另外录的一遍完整流程的演示视频（两个新会话，带分步字幕，制作方式见 demo/README.md）；下面的时间线、截图和日志记录的是最初那次运行。
 
 ## 时间线
 
