@@ -13,8 +13,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN pip3 install pandas openpyxl matplotlib python-docx pypdf
 
-# The real agent CLI.
-ARG CODEX_VERSION=latest
+# The real agent CLI. Pinned: the app depends on the `codex exec --json` event
+# format, verified with this version. Override with --build-arg CODEX_VERSION=...
+ARG CODEX_VERSION=0.180.0
 RUN npm install -g @openai/codex@${CODEX_VERSION} && codex --version
 
 # Codex exposes its `apply_patch` helper through a temp dir it prepends to PATH,

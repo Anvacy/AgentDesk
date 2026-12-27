@@ -1,6 +1,7 @@
 // Runs one Codex CLI process per turn and records what it does.
 // A run belongs to the server, not to a browser tab: closing the page does not stop it.
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import readline from 'node:readline';
 import { CODEX_BIN, CODEX_HOME, MAX_CONCURRENT_RUNS, TURN_TIMEOUT_MS } from './config.js';
 import { PROXY_TOKEN_ENV } from './codexSetup.js';
@@ -26,8 +27,10 @@ export class RunError extends Error {
 export const isRunning = (id) => running.has(id);
 export const runningCount = () => running.size;
 
-function childEnv() {
-  const env = { ...process.env, CODEX_HOME, [PROXY_TOKEN_ENV]: proxyToken };
+const SESSION_MARKER = 'AGENTDESK_SESSION';
+
+function childEnv(sessionId) {
+  const env = { ...process.env, CODEX_HOME, [PROXY_TOKEN_ENV]: proxyToken, [SESSION_MARKER]: sessionId };
   // The agent talks to the local proxy; the real credential stays with the server.
   delete env.MODEL_API_KEY;
   delete env.MODEL_BASE_URL;
@@ -44,6 +47,38 @@ function killTree(child, signal) {
   } catch {
     // Already gone.
   }
+}
+
+/**
+ * Kill every process that belongs to a session, found by the marker variable it
+ * inherited. Codex runs commands in their own process groups, so signalling
+ * Codex's group does not reach them; normally Codex cleans them up itself, but
+ * not when it is force-killed, and not if the agent detached something on
+ * purpose (setsid/nohup). Linux only (/proc); a no-op elsewhere.
+ * @returns number of processes signalled
+ */
+export function sweepSessionProcesses(sessionId, signal = 'SIGKILL') {
+  if (process.platform !== 'linux') return 0;
+  const needle = `${SESSION_MARKER}=${sessionId}`;
+  let count = 0;
+  let pids = [];
+  try {
+    pids = fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name));
+  } catch {
+    return 0;
+  }
+  for (const pid of pids) {
+    if (Number(pid) === process.pid) continue;
+    try {
+      const vars = fs.readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0');
+      if (!vars.includes(needle)) continue;
+      process.kill(Number(pid), signal);
+      count++;
+    } catch {
+      // Process exited meanwhile, or is not ours to read.
+    }
+  }
+  return count;
 }
 
 function explainFailure(message) {
@@ -90,7 +125,7 @@ export function startTurn(sessionId, text, attachments = []) {
 
   const child = spawn(CODEX_BIN, args, {
     cwd: workspace,
-    env: childEnv(),
+    env: childEnv(sessionId),
     detached: process.platform !== 'win32',
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -105,7 +140,10 @@ export function startTurn(sessionId, text, attachments = []) {
   const timer = setTimeout(() => {
     state.timedOut = true;
     killTree(child, 'SIGTERM');
-    setTimeout(() => killTree(child, 'SIGKILL'), 3000).unref();
+    setTimeout(() => {
+      killTree(child, 'SIGKILL');
+      sweepSessionProcesses(sessionId);
+    }, 3000).unref();
   }, TURN_TIMEOUT_MS);
 
   const finish = (exitCode, spawnError) => {
@@ -113,6 +151,9 @@ export function startTurn(sessionId, text, attachments = []) {
     finished = true;
     clearTimeout(timer);
     running.delete(sessionId);
+    // The turn is over: nothing of this session may keep running in the background.
+    const strays = sweepSessionProcesses(sessionId);
+    if (strays) console.log(`[runner] session ${sessionId}: stopped ${strays} leftover process(es) after the turn`);
     if (!store.getSession(sessionId)) return; // session was deleted while running
     // Server is stopping: leave the session marked "running" so the next boot
     // reports it as interrupted instead of as a failure of the agent.
@@ -126,7 +167,8 @@ export function startTurn(sessionId, text, attachments = []) {
       store.appendEvent(sessionId, { type: 'turn_cancelled', ...common });
       store.updateSession(sessionId, { status: 'idle' });
     } else if (state.timedOut) {
-      const message = `任务超过 ${Math.round(TURN_TIMEOUT_MS / 60000)} 分钟上限，已被终止`;
+      const limit = TURN_TIMEOUT_MS >= 60000 ? `${Math.round(TURN_TIMEOUT_MS / 60000)} 分钟` : `${Math.round(TURN_TIMEOUT_MS / 1000)} 秒`;
+      const message = `任务超过单轮 ${limit}的时限，已被终止。已产生的文件保留，可以让助手接着做，或把任务拆小`;
       store.appendEvent(sessionId, { type: 'turn_failed', message, ...common });
       store.updateSession(sessionId, { status: 'error', lastError: message });
     } else if (spawnError || failure || exitCode !== 0) {
@@ -197,7 +239,10 @@ export function cancelTurn(sessionId) {
   if (!state) return Promise.resolve(false);
   state.cancelled = true;
   killTree(state.child, 'SIGTERM');
-  setTimeout(() => killTree(state.child, 'SIGKILL'), 3000).unref();
+  setTimeout(() => {
+    killTree(state.child, 'SIGKILL');
+    sweepSessionProcesses(sessionId);
+  }, 3000).unref();
   return state.done.then(() => true);
 }
 

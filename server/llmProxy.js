@@ -159,7 +159,8 @@ export function createLlmProxy({ baseUrl, apiKey, maxBodyBytes = 1_000_000, log 
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         payload = await readBody(req);
         const isJson = (req.headers['content-type'] || '').includes('application/json');
-        if (isJson && req.url.split('?')[0].endsWith('/responses')) {
+        // `/responses` and anything below it (e.g. `/responses/compact`) carries the same body shape.
+        if (isJson && /^\/responses(\/|$)/.test(req.url.split('?')[0])) {
           const { body, dropped } = sanitizeResponsesBody(JSON.parse(payload.toString('utf8')));
           for (const d of dropped) {
             if (!seenDrops.has(d)) {

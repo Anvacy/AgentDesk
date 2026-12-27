@@ -1,6 +1,7 @@
 import path from 'node:path';
 
-const env = process.env;
+// Values are trimmed: a .env edited on Windows can carry a stray \r or spaces.
+const env = Object.fromEntries(Object.entries(process.env).map(([k, v]) => [k, (v || '').trim()]));
 
 export const DATA_DIR = path.resolve(env.DATA_DIR || './data');
 export const SESSIONS_DIR = path.join(DATA_DIR, 'sessions');

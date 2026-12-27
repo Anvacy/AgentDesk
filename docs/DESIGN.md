@@ -54,7 +54,7 @@ Codex 的模型地址指向 `http://127.0.0.1:<port>/llm/v1`，由服务端转�
 ## 执行与隔离
 
 - 以 `--dangerously-bypass-approvals-and-sandbox` 运行：容器内无法启用 Codex 的 Landlock/seccomp 沙箱，而无人值守的 Web 场景也无法逐条人工审批。隔离交给 Docker 容器：非 root 用户、应用代码只读、数据只在 `/data` 卷。
-- 每个 Codex 进程是独立进程组，“停止”和超时都向整个进程组发信号，连同 Agent 启动的子命令一起终止。
+- “停止”和超时向 Codex 发 SIGTERM，由它终止自己正在执行的命令。实测发现 Codex 把每条命令放在独立的进程组里，所以单靠“杀 Codex 的进程组”够不着这些命令；为了不依赖 Codex 的自觉，每个会话的进程都继承一个会话标记环境变量，服务端在轮次结束、停止和超时强杀时按标记扫描 `/proc` 清理残留（`sweepSessionProcesses`）。
 - 同一会话同一时刻只允许一轮在跑（避免两个 Agent 同时改一个目录）；全局并发有上限。
 - 文件接口统一经过 `resolveInWorkspace`：拒绝 `..`、绝对路径、指向工作区外的符号链接。
 - 预览 Agent 生成的 HTML 时，响应头带 `Content-Security-Policy: sandbox ...`，iframe 也带 `sandbox`，页面在不透明源里运行，无法调用工作台接口。聊天和 Markdown 预览经过 DOMPurify 净化。
