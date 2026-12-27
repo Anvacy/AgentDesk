@@ -57,6 +57,12 @@
     代理日志: request 2386 KB over the 977 KB budget; trimmed images:9 -> 790 KB
     -> turn_completed，助手准确复述了报告结论和华北 8 月销售额（24,586.8 元）
 
+30. “从头重试这条消息”按钮：用错误的 Key 让第一轮失败（401），换回正确的 Key 重启后在界面点击该按钮
+    -> 原消息被重新发送，turn_completed，产出 hello.txt；旧的失败卡片保留但不再显示操作按钮（截图 14）
+31. 网页预览的沙箱边界：上传 index.html + style.css + classic.js + mod.js + data.txt，打开预览
+    -> CSS 生效、传统 <script src> 执行；<script type="module"> 未执行、fetch('data.txt') 被拦截
+    （与 README“已知限制”的描述一致）
+
 ## 测试中发现并已修复
 - 请求体裁剪的第二步（截断超长工具输出）在实际中基本不会触发：Codex 自己已把每条工具输出截到约 4 KB。
   而纯文本历史照样增长——销售分析会话去掉图片后已有约 790 KB，再聊几轮就会再次超过 1 MB 上限并卡死
