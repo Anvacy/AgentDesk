@@ -49,6 +49,7 @@ function killTree(child, signal) {
 function explainFailure(message) {
   const text = String(message || '').trim() || 'Agent 进程异常退出';
   if (/401|unauthorized|invalid.*key/i.test(text)) return `模型 API 凭据无效或已过期：${text}`;
+  if (/\b413\b|payload too large|请求体过大/i.test(text)) return `对话上下文超过了模型接口的请求大小上限：${text}`;
   if (/429|rate.?limit|quota/i.test(text)) return `模型 API 触发限流或额度不足：${text}`;
   if (/ENOTFOUND|ECONNREFUSED|timed? ?out|不可达|stream disconnected/i.test(text)) return `连接模型服务失败：${text}`;
   return text;

@@ -171,9 +171,14 @@ function Turn({ turn, isLast, onOpenFile, onRetry, onContinue, busy }) {
             <pre className="card-body">{end.message}</pre>
             <div className="muted">已完成的文件改动仍保留在工作区。</div>
             {isLast && turn.user && (
-              <button className="btn" disabled={busy} onClick={() => onRetry(turn.user.text, turn.user.attachments)}>
-                重试这条消息
-              </button>
+              <div className="card-actions">
+                <button className="btn primary" disabled={busy} onClick={() => onContinue()}>
+                  让助手接着做
+                </button>
+                <button className="btn" disabled={busy} onClick={() => onRetry(turn.user.text, turn.user.attachments)}>
+                  从头重试这条消息
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -288,7 +293,7 @@ export default function Chat({
             busy={busy}
             onOpenFile={onOpenFile}
             onRetry={(t, a) => onSend(t, a)}
-            onContinue={() => onSend('请继续完成刚才被中断的任务。', [])}
+            onContinue={() => onSend('请继续完成刚才没做完的任务，直接利用工作区里已有的成果，不要从头重做。', [])}
           />
         ))}
       </div>

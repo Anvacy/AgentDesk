@@ -1,0 +1,59 @@
+TAP version 13
+# Subtest: resolveInWorkspace keeps paths inside the workspace
+ok 1 - resolveInWorkspace keeps paths inside the workspace
+  ---
+  type: 'test'
+  ...
+# Subtest: resolveInWorkspace refuses symlinks that leave the workspace
+ok 2 - resolveInWorkspace refuses symlinks that leave the workspace
+  ---
+  type: 'test'
+  ...
+# Subtest: listFiles skips dependency folders; snapshots report what a turn changed
+ok 3 - listFiles skips dependency folders; snapshots report what a turn changed
+  ---
+  type: 'test'
+  ...
+# Subtest: safeFileName strips directories and unsafe characters, keeps unicode
+ok 4 - safeFileName strips directories and unsafe characters, keeps unicode
+  ---
+  type: 'test'
+  ...
+# Subtest: mapCodexEvent translates the Codex JSON stream
+ok 5 - mapCodexEvent translates the Codex JSON stream
+  ---
+  type: 'test'
+  ...
+# Subtest: long command output is clipped to its tail
+ok 6 - long command output is clipped to its tail
+  ---
+  type: 'test'
+  ...
+# Subtest: sanitizeResponsesBody drops what the upstream API rejects
+ok 7 - sanitizeResponsesBody drops what the upstream API rejects
+  ---
+  type: 'test'
+  ...
+# Subtest: shrinkToFit leaves small requests untouched
+ok 8 - shrinkToFit leaves small requests untouched
+  ---
+  type: 'test'
+  ...
+# Subtest: shrinkToFit drops the oldest images first, only as many as needed
+ok 9 - shrinkToFit drops the oldest images first, only as many as needed
+  ---
+  type: 'test'
+  ...
+# Subtest: shrinkToFit trims the middle of long tool outputs when images are not enough
+ok 10 - shrinkToFit trims the middle of long tool outputs when images are not enough
+  ---
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0

@@ -15,7 +15,8 @@ const AGENTS_MD = `# AgentDesk 工作约定
 - 不要启动常驻的前台服务（如 \`npm run dev\`、\`python -m http.server\`），那会让本轮任务卡住；写好代码后用一次性命令或测试来验证。
 - 环境里有 Node.js 22、Python 3（pandas、openpyxl、matplotlib、python-docx、pypdf）、git、ripgrep。
 - 用 matplotlib 画含中文的图时，先设置 \`plt.rcParams['font.sans-serif'] = ['WenQuanYi Micro Hei']\` 和 \`plt.rcParams['axes.unicode_minus'] = False\`。
-- 用用户使用的语言回复。结束时用几句话说明做了什么、成果是哪些文件、如何查看或运行；如果有没做完或不确定的地方，直接说明。
+- 模型接口对单次请求的大小有限制：不要用查看图片的工具逐张检查自己生成的图表（图片会迅速占满上下文），用代码核对作图数据即可；也不要把整份大文件或大表格打印到输出里，只看需要的部分。
+- 全程使用用户的语言，包括过程中的简短说明。结束时用几句话说明做了什么、成果是哪些文件、如何查看或运行；如果有没做完或不确定的地方，直接说明。
 `;
 
 export function writeCodexConfig() {

@@ -17,6 +17,12 @@ RUN pip3 install pandas openpyxl matplotlib python-docx pypdf
 ARG CODEX_VERSION=latest
 RUN npm install -g @openai/codex@${CODEX_VERSION} && codex --version
 
+# Codex exposes its `apply_patch` helper through a temp dir it prepends to PATH,
+# but Debian's login shell (`bash -lc`, which Codex uses) resets PATH and loses it.
+# A fixed symlink to the native binary keeps `apply_patch` available to the agent.
+RUN ln -s "$(find /usr/local/lib/node_modules/@openai -type f -path '*/vendor/*' -name codex | head -1)" /usr/local/bin/apply_patch \
+    && test -x /usr/local/bin/apply_patch
+
 # ---------- 2) build the web UI ----------
 FROM node:22-bookworm-slim AS web
 WORKDIR /web

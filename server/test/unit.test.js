@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { PathError, diffSnapshots, listFiles, resolveInWorkspace, safeFileName, snapshot } from '../files.js';
 import { mapCodexEvent } from '../codexEvents.js';
-import { sanitizeResponsesBody } from '../llmProxy.js';
+import { sanitizeResponsesBody, shrinkToFit } from '../llmProxy.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agentdesk-'));
 
@@ -102,4 +102,44 @@ test('sanitizeResponsesBody drops what the upstream API rejects', () => {
 
   const none = sanitizeResponsesBody({ tools: [{ type: 'web_search' }], tool_choice: 'auto', reasoning: { effort: 'low' } }).body;
   assert.deepEqual(none, {});
+});
+
+test('shrinkToFit leaves small requests untouched', () => {
+  const body = { input: [{ type: 'message', content: [{ type: 'input_text', text: 'hi' }] }] };
+  const result = shrinkToFit(body, 10_000);
+  assert.equal(result.body, body);
+  assert.deepEqual(result.actions, []);
+});
+
+test('shrinkToFit drops the oldest images first, only as many as needed', () => {
+  const image = (n) => ({ type: 'input_image', image_url: 'data:image/png;base64,' + String(n).repeat(40_000) });
+  const body = {
+    input: [
+      { type: 'function_call_output', call_id: 'a', output: [image(1)] },
+      { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'look' }, image(2)] },
+      { type: 'function_call_output', call_id: 'b', output: [image(3)] },
+    ],
+  };
+  const { body: out, actions } = shrinkToFit(body, 60_000);
+  assert.deepEqual(actions, ['images:2']);
+  assert.equal(out.input[0].output[0].type, 'input_text');
+  assert.equal(out.input[1].content[1].type, 'input_text');
+  assert.equal(out.input[2].output[0].type, 'input_image', 'newest image is kept');
+  assert.equal(body.input[0].output[0].type, 'input_image', 'the original request is not mutated');
+  assert.ok(Buffer.byteLength(JSON.stringify(out)) <= 60_000);
+  assert.deepEqual(shrinkToFit(body, 100_000).actions, ['images:1'], 'a looser budget drops fewer');
+});
+
+test('shrinkToFit trims the middle of long tool outputs when images are not enough', () => {
+  const body = {
+    input: [
+      { type: 'function_call_output', call_id: 'a', output: 'HEAD' + 'x'.repeat(300_000) + 'TAIL' },
+      { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'keep me' }] },
+    ],
+  };
+  const { body: out, actions } = shrinkToFit(body, 50_000);
+  assert.deepEqual(actions, ['tool_outputs:1']);
+  assert.ok(out.input[0].output.startsWith('HEAD') && out.input[0].output.endsWith('TAIL'));
+  assert.ok(out.input[0].output.length < 4000);
+  assert.equal(out.input[1].content[0].text, 'keep me');
 });

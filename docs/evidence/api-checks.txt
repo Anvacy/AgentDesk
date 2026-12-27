@@ -1,0 +1,31 @@
+# API 异常场景检查  2026-12-26 23:46:29
+
+## 1. 运行中的会话再次发送消息 -> 409
+{"error":"该会话正在执行任务，请等待完成或先停止"}  [HTTP 409]
+
+## 2. 路径穿越 -> 400
+{"error":"非法的文件路径"}  [HTTP 400]
+{"error":"非法的文件路径"}  [HTTP 400]
+
+## 3. 不存在的会话 / 文件 -> 404
+{"error":"会话不存在"}  [HTTP 404]
+{"error":"文件不存在"}  [HTTP 404]
+
+## 4. 空消息 -> 400
+{"error":"消息不能为空"}  [HTTP 400]
+
+## 5. 模型代理拒绝无令牌的外部请求 -> 403
+{"error":{"message":"forbidden"}}  [HTTP 403]
+{"error":{"message":"forbidden"}}  [HTTP 403]
+
+## 6. 预览响应带沙箱 CSP
+Content-Security-Policy: sandbox allow-scripts allow-forms allow-modals allow-popups
+X-Content-Type-Options: nosniff
+Content-Type: text/html; charset=UTF-8
+
+## 7. 健康检查
+{"ok":true,"model":"linext-5.3-luna","agent":"codex-cli 0.180.0","missingConfig":[],"runningCount":2}
+
+## 8. Agent 的命令环境里没有凭据（最终镜像，在一个临时会话里让 Agent 执行）
+命令: echo token=$(env | grep -c AGENTDESK_PROXY_TOKEN) key=$(env | grep -c MODEL_API_KEY) base=$(env | grep -c MODEL_BASE_URL) cfg=$(grep -c exam_ $CODEX_HOME/config.toml)
+输出: token=0 key=0 base=0 cfg=0

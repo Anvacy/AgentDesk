@@ -51,7 +51,9 @@ function persist(meta) {
 }
 
 export function listSessions() {
-  return [...sessions.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+  // Newest first, by creation time: a stable order, so rows never jump under the cursor
+  // when a background session finishes.
+  return [...sessions.values()].sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export function getSession(id) {

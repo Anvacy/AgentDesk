@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg-1: #fbfaff;
+    --bg-2: #eef2fb;
+    --card: rgba(255, 255, 255, 0.78);
+    --card-solid: #ffffff;
+    --text: #2e2a3d;
+    --muted: #6f6a85;
+    --border: rgba(43, 35, 74, 0.12);
+    --border-strong: rgba(43, 35, 74, 0.18);
+    --ring-track: rgba(43, 35, 74, 0.10);
+    --accent: #ff6b6b;
+    --accent-2: #eda93c;
+    --amber-ink: #9a6b12;
+    --shadow: 0 18px 44px rgba(70, 58, 110, 0.14);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+                 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--text);
+    background: radial-gradient(circle at 18% 12%, #ffe3e8 0%, transparent 55%),
+                radial-gradient(circle at 85% 82%, #dce9ff 0%, transparent 52%),
+                linear-gradient(160deg, var(--bg-1), var(--bg-2));
+  }
+
+  .app {
+    width: 100%;
+    max-width: 380px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 28px 26px 26px;
+    text-align: center;
+    backdrop-filter: blur(14px);
+    box-shadow: var(--shadow);
+  }
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: 20px;
+    letter-spacing: 2px;
+    font-weight: 600;
+  }
+
+  .subtitle {
+    margin: 0 0 16px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* 今日完成计数 */
+  .stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 16px;
+    margin-bottom: 20px;
+    border-radius: 999px;
+    background: var(--card-solid);
+    border: 1px solid var(--border);
+    box-shadow: 0 6px 16px rgba(70, 58, 110, 0.08);
+    font-size: 13px;
+    color: var(--muted);
+    user-select: none;
+  }
+
+  .stat .icon { font-size: 16px; line-height: 1; }
+
+  .stat .value {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    min-width: 18px;
+    text-align: center;
+  }
+
+  @keyframes bump {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.4); }
+    100% { transform: scale(1); }
+  }
+
+  .stat .value.bump { animation: bump 0.45s ease; }
+
+  .ring-wrap {
+    position: relative;
+    width: 232px;
+    height: 232px;
+    margin: 0 auto;
+  }
+
+  svg.ring { transform: rotate(-90deg); display: block; }
+
+  .ring-track {
+    fill: none;
+    stroke: var(--ring-track);
+    stroke-width: 12;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: url(#grad);
+    stroke-width: 12;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s linear;
+  }
+
+  .time {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .time-main {
+    font-size: 54px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 1px;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .status {
+    font-size: 13px;
+    color: var(--muted);
+    min-height: 18px;
+  }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+  }
+
+  button {
+    flex: 1;
+    padding: 13px 10px;
+    font-size: 15px;
+    font-family: inherit;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--card-solid);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  button:hover { background: #f4f2fb; }
+  button:active { transform: scale(0.96); }
+  button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+  button.primary {
+    background: linear-gradient(135deg, var(--accent), #ff9f6b);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(255, 107, 107, 0.32);
+  }
+
+  button.primary:hover { box-shadow: 0 10px 24px rgba(255, 107, 107, 0.45); }
+
+  .settings {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
+
+  .settings-label {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .presets { display: flex; gap: 8px; justify-content: center; }
+
+  .presets button {
+    flex: 0 0 auto;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 999px;
+  }
+
+  .presets button.active {
+    background: rgba(237, 169, 60, 0.16);
+    border-color: var(--accent-2);
+    color: var(--amber-ink);
+  }
+
+  .custom {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .custom input {
+    width: 74px;
+    padding: 6px 8px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--text);
+    text-align: center;
+    background: var(--card-solid);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+  }
+
+  .custom input:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+
+  .hint {
+    margin-top: 14px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* 结束提示弹层 */
+  .done-overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(66, 56, 96, 0.32);
+    backdrop-filter: blur(3px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+    z-index: 10;
+  }
+
+  .done-overlay.show { opacity: 1; }
+
+  .done-card {
+    background: linear-gradient(160deg, #ffffff 0%, #fbf4ff 100%);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 34px 40px;
+    text-align: center;
+    transform: scale(0.92);
+    transition: transform 0.25s ease;
+    box-shadow: 0 20px 50px rgba(70, 58, 110, 0.22);
+  }
+
+  .done-overlay.show .done-card { transform: scale(1); }
+
+  .done-card .icon { font-size: 52px; line-height: 1; }
+
+  .done-card h2 {
+    margin: 14px 0 6px;
+    font-size: 22px;
+    color: var(--text);
+  }
+
+  .done-card p {
+    margin: 0 0 20px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .done-card button {
+    flex: 0 0 auto;
+    padding: 10px 26px;
+  }
+
+  /* 结束闪烁 */
+  @keyframes flash {
+    0%, 100% { box-shadow: var(--shadow); }
+    50% { box-shadow: 0 0 0 6px rgba(237, 169, 60, 0.45), var(--shadow); }
+  }
+
+  .app.flashing { animation: flash 0.85s ease-in-out 4; }
+
+  @media (max-width: 420px) {
+    .ring-wrap { width: 200px; height: 200px; }
+    .time-main { font-size: 46px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <h1>番茄钟</h1>
+  <p class="subtitle">专注 25 分钟，然后休息一下</p>
+
+  <div class="stat" id="statBox">
+    <span class="icon">🍅</span>
+    <span>今日已完成</span>
+    <span class="value" id="countValue">0</span>
+    <span>个番茄</span>
+  </div>
+
+  <div class="ring-wrap">
+    <svg class="ring" width="232" height="232" viewBox="0 0 232 232" aria-hidden="true">
+      <defs>
+        <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ffcf5c"/>
+          <stop offset="100%" stop-color="#ff6b6b"/>
+        </linearGradient>
+      </defs>
+      <circle class="ring-track" cx="116" cy="116" r="104"></circle>
+      <circle class="ring-progress" id="ring" cx="116" cy="116" r="104"></circle>
+    </svg>
+    <div class="time">
+      <div class="time-main" id="display">25:00</div>
+      <div class="status" id="status">准备开始</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="toggleBtn">开始</button>
+    <button id="resetBtn">重置</button>
+  </div>
+
+  <div class="settings">
+    <div class="settings-label">时长</div>
+    <div class="presets">
+      <button data-min="15">15 分钟</button>
+      <button data-min="25" class="active">25 分钟</button>
+      <button data-min="45">45 分钟</button>
+    </div>
+    <div class="custom">
+      <label for="customMin">自定义</label>
+      <input type="number" id="customMin" min="1" max="180" step="1" placeholder="分钟">
+      <span>分钟</span>
+    </div>
+  </div>
+
+  <p class="hint">空格键 开始 / 暂停 · 结束后会有声音与桌面通知</p>
+</div>
+
+<div class="done-overlay" id="overlay">
+  <div class="done-card">
+    <div class="icon">🍅</div>
+    <h2>时间到！</h2>
+    <p id="doneMsg">本次专注已完成，起来活动一下吧。</p>
+    <button class="primary" id="closeOverlayBtn">好的</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var DEFAULT_MINUTES = 25;
+  var STORAGE_KEY = 'pomodoro.minutes';
+  var COUNT_KEY = 'pomodoro.count';
+  var DAY_KEY = 'pomodoro.day';
+  var RADIUS = 104;
+  var CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+  var appEl = document.getElementById('app');
+  var displayEl = document.getElementById('display');
+  var statusEl = document.getElementById('status');
+  var ringEl = document.getElementById('ring');
+  var toggleBtn = document.getElementById('toggleBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  var overlayEl = document.getElementById('overlay');
+  var closeOverlayBtn = document.getElementById('closeOverlayBtn');
+  var doneMsgEl = document.getElementById('doneMsg');
+  var countEl = document.getElementById('countValue');
+  var customMinInput = document.getElementById('customMin');
+  var presetButtons = Array.prototype.slice.call(document.querySelectorAll('.presets button'));
+
+  var durationMs = DEFAULT_MINUTES * 60 * 1000;
+  var remainingMs = durationMs;
+  var endTime = null;   // 本轮计时的结束时间戳（毫秒）
+  var running = false;
+  var finished = false;
+  var tickHandle = null;
+
+  /* ---------- 今日番茄计数 ---------- */
+
+  var todayKey = dayKeyOf(new Date());
+  var completed = 0;
+
+  function dayKeyOf(date) {
+    var month = String(date.getMonth() + 1);
+    var day = String(date.getDate());
+    return date.getFullYear() + '-' +
+           (month.length < 2 ? '0' : '') + month + '-' +
+           (day.length < 2 ? '0' : '') + day;
+  }
+
+  function readCompleted() {
+    var storedDay = null;
+    var storedCount = 0;
+    try {
+      storedDay = localStorage.getItem(DAY_KEY);
+      storedCount = parseInt(localStorage.getItem(COUNT_KEY), 10);
+    } catch (err) {
+      storedDay = null;
+      storedCount = 0;
+    }
+    // 记录的日期不是今天 -> 视为跨天，计数归零
+    if (storedDay !== todayKey) return 0;
+    if (!isFinite(storedCount) || storedCount < 0) return 0;
+    return storedCount;
+  }
+
+  function saveCompleted() {
+    try {
+      localStorage.setItem(COUNT_KEY, String(completed));
+      localStorage.setItem(DAY_KEY, todayKey);
+    } catch (err) {
+      /* 隐私模式下 localStorage 可能不可用，忽略 */
+    }
+  }
+
+  function renderCount(bump) {
+    countEl.textContent = String(completed);
+    if (bump) {
+      countEl.classList.remove('bump');
+      void countEl.offsetWidth;   // 强制重排，让动画可以重复触发
+      countEl.classList.add('bump');
+    }
+  }
+
+  // 跨天检测：页面一直开着也能在零点自动清零
+  function ensureToday() {
+    var key = dayKeyOf(new Date());
+    if (key === todayKey) return;
+    todayKey = key;
+    completed = 0;
+    saveCompleted();
+    renderCount(false);
+  }
+
+  function incrementCompleted() {
+    ensureToday();
+    completed += 1;
+    saveCompleted();
+    renderCount(true);
+  }
+
+  /* ---------- 显示 ---------- */
+
+  function formatTime(ms) {
+    var totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+    var minutes = Math.floor(totalSeconds / 60);
+    var seconds = totalSeconds % 60;
+    return (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+  }
+
+  function render() {
+    displayEl.textContent = formatTime(remainingMs);
+    var ratio = durationMs > 0 ? remainingMs / durationMs : 0;
+    ringEl.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - ratio));
+    document.title = formatTime(remainingMs) + ' · 番茄钟';
+  }
+
+  function setStatus(text) {
+    statusEl.textContent = text;
+  }
+
+  /* ---------- 计时 ---------- */
+
+  function tick() {
+    ensureToday();
+    if (!running) return;
+    remainingMs = endTime - Date.now();
+    if (remainingMs <= 0) {
+      remainingMs = 0;
+      render();
+      finish();
+      return;
+    }
+    render();
+  }
+
+  function startTimer() {
+    if (running || finished) return;
+    endTime = Date.now() + remainingMs;
+    running = true;
+    toggleBtn.textContent = '暂停';
+    setStatus('专注中…');
+    if (tickHandle === null) {
+      tickHandle = setInterval(tick, 200);
+    }
+    requestNotificationPermission();
+    render();
+  }
+
+  function pauseTimer() {
+    if (!running) return;
+    running = false;
+    remainingMs = Math.max(0, endTime - Date.now());
+    toggleBtn.textContent = '继续';
+    setStatus('已暂停');
+    render();
+  }
+
+  function stopRunning() {
+    running = false;
+    if (tickHandle !== null) {
+      clearInterval(tickHandle);
+      tickHandle = null;
+    }
+  }
+
+  function resetTimer() {
+    stopRunning();
+    finished = false;
+    remainingMs = durationMs;
+    toggleBtn.textContent = '开始';
+    setStatus('准备开始');
+    hideOverlay();
+    render();
+  }
+
+  function finish() {
+    running = false;
+    finished = true;
+    toggleBtn.textContent = '开始';
+    setStatus('完成！');
+    displayEl.textContent = '00:00';
+    ringEl.style.strokeDashoffset = String(CIRCUMFERENCE);
+    document.title = '时间到！ · 番茄钟';
+    incrementCompleted();
+    playChime();
+    sendNotification();
+    showOverlay();
+    appEl.classList.add('flashing');
+    setTimeout(function () { appEl.classList.remove('flashing'); }, 3600);
+  }
+
+  /* ---------- 结束提示 ---------- */
+
+  var audioContext = null;
+
+  function playChime() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioContext) audioContext = new Ctx();
+      if (audioContext.state === 'suspended') audioContext.resume();
+
+      var now = audioContext.currentTime;
+      var notes = [[880, 0], [880, 0.26], [1174.66, 0.52]];
+      notes.forEach(function (note) {
+        var freq = note[0];
+        var offset = note[1];
+        var osc = audioContext.createOscillator();
+        var gain = audioContext.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + offset);
+        gain.gain.setValueAtTime(0.0001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.3, now + offset + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.25);
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.3);
+      });
+    } catch (err) {
+      /* 浏览器不支持或被静音策略拦截时忽略 */
+    }
+  }
+
+  function requestNotificationPermission() {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'default') {
+      try { Notification.requestPermission(); } catch (err) { /* ignore */ }
+    }
+  }
+
+  function sendNotification() {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      var minutes = Math.round(durationMs / 60000);
+      new Notification('🍅 番茄钟完成', {
+        body: '已专注 ' + minutes + ' 分钟，今日累计 ' + completed + ' 个番茄。'
+      });
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  function showOverlay() {
+    var minutes = Math.round(durationMs / 60000);
+    doneMsgEl.textContent = '本次专注 ' + minutes + ' 分钟已完成，今日累计 ' + completed + ' 个番茄。';
+    overlayEl.classList.add('show');
+  }
+
+  function hideOverlay() {
+    overlayEl.classList.remove('show');
+  }
+
+  /* ---------- 时长设置 ---------- */
+
+  function setDuration(minutes, fromInput) {
+    var value = Math.floor(Number(minutes));
+    if (!isFinite(value) || value < 1 || value > 180) return false;
+
+    durationMs = value * 60 * 1000;
+    try { localStorage.setItem(STORAGE_KEY, String(value)); } catch (err) { /* ignore */ }
+
+    presetButtons.forEach(function (btn) {
+      btn.classList.toggle('active', Number(btn.dataset.min) === value);
+    });
+    if (!fromInput) customMinInput.value = '';
+    customMinInput.placeholder = '分钟';
+
+    if (!running) {
+      remainingMs = durationMs;
+      if (!finished) setStatus('准备开始');
+    }
+    render();
+    return true;
+  }
+
+  function applyDuration(minutes, fromInput) {
+    // 先校验，非法输入不打断正在进行的计时
+    var value = Math.floor(Number(minutes));
+    if (!isFinite(value) || value < 1 || value > 180) {
+      if (fromInput) {
+        customMinInput.value = '';
+        customMinInput.placeholder = '1-180';
+      }
+      return false;
+    }
+    if (running) stopRunning();
+    finished = false;
+    toggleBtn.textContent = '开始';
+    hideOverlay();
+    setStatus('准备开始');
+    setDuration(value, fromInput);
+    return true;
+  }
+
+  presetButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      applyDuration(btn.dataset.min, false);
+    });
+  });
+
+  customMinInput.addEventListener('change', function () {
+    var value = customMinInput.value;
+    if (value === '') return;
+    applyDuration(value, true);
+  });
+
+  /* ---------- 事件绑定 ---------- */
+
+  toggleBtn.addEventListener('click', function () {
+    if (running) {
+      pauseTimer();
+    } else {
+      if (finished) resetTimer();
+      startTimer();
+    }
+  });
+
+  resetBtn.addEventListener('click', resetTimer);
+
+  closeOverlayBtn.addEventListener('click', hideOverlay);
+
+  document.addEventListener('keydown', function (event) {
+    if (event.code === 'Space' && event.target.tagName !== 'INPUT') {
+      event.preventDefault();
+      toggleBtn.click();
+    }
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    ensureToday();
+    if (!document.hidden && running) tick();
+  });
+
+  /* ---------- 初始化 ---------- */
+
+  completed = readCompleted();
+  saveCompleted();
+  renderCount(false);
+
+  var saved = null;
+  try { saved = localStorage.getItem(STORAGE_KEY); } catch (err) { saved = null; }
+
+  if (saved !== null && saved !== '') {
+    var savedValue = Math.floor(Number(saved));
+    if (isFinite(savedValue) && savedValue >= 1 && savedValue <= 180) {
+      durationMs = savedValue * 60 * 1000;
+      remainingMs = durationMs;
+      presetButtons.forEach(function (btn) {
+        btn.classList.toggle('active', Number(btn.dataset.min) === savedValue);
+      });
+      if (savedValue !== DEFAULT_MINUTES) customMinInput.value = String(savedValue);
+    }
+  }
+
+  // 独立的跨天检查定时器：即使没在计时、页面一直开着，也会在零点自动清零
+  setInterval(ensureToday, 1000);
+
+  render();
+})();
+</script>
+</body>
+</html>

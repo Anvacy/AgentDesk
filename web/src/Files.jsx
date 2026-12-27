@@ -197,7 +197,7 @@ export default function Files({ sessionId, files, selectedPath, recentPaths, wid
   }
 
   return (
-    <aside className={`files ${wide ? 'wide' : ''}`}>
+    <aside className="files">
       <div className="files-head">
         <div>
           <div className="files-title">工作区文件</div>

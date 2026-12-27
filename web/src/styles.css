@@ -140,6 +140,7 @@ button.chip:hover:not(:disabled) { border-color: var(--accent); }
 
 .card { border-radius: 10px; padding: 12px 14px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .card-title { font-weight: 600; }
+.card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .card.error { background: var(--err-soft); border-color: #f2c4bf; }
 .card.error .card-title { color: var(--err); }
 .card.warn { background: var(--warn-soft); border-color: #f0dcae; }

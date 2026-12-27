@@ -15,6 +15,9 @@ export const CODEX_BIN = env.CODEX_BIN || 'codex';
 export const MAX_CONCURRENT_RUNS = Number(env.MAX_CONCURRENT_RUNS || 3);
 export const TURN_TIMEOUT_MS = Number(env.TURN_TIMEOUT_MIN || 20) * 60_000;
 export const MAX_UPLOAD_MB = Number(env.MAX_UPLOAD_MB || 50);
+// Largest request body sent to the model API. The exam platform accepted 1.1 MB
+// and rejected 2 MB (HTTP 413) when probed, so stay safely below.
+export const MODEL_MAX_BODY_BYTES = Number(env.MODEL_MAX_BODY_KB || 1000) * 1000;
 
 export function configProblems() {
   const missing = [];

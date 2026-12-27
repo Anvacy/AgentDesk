@@ -9,6 +9,7 @@ import {
   CODEX_BIN,
   MAX_UPLOAD_MB,
   MODEL_API_KEY,
+  MODEL_MAX_BODY_BYTES,
   MODEL_BASE_URL,
   MODEL_NAME,
   PORT,
@@ -28,7 +29,12 @@ store.init();
 writeCodexConfig();
 runner.recoverInterrupted();
 
-const proxy = createLlmProxy({ baseUrl: MODEL_BASE_URL, apiKey: MODEL_API_KEY, log: (m) => console.log(m) });
+const proxy = createLlmProxy({
+  baseUrl: MODEL_BASE_URL,
+  apiKey: MODEL_API_KEY,
+  maxBodyBytes: MODEL_MAX_BODY_BYTES,
+  log: (m) => console.log(m),
+});
 runner.setProxyToken(proxy.token);
 
 let codexVersion = null;

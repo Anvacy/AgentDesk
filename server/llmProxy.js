@@ -4,6 +4,8 @@
 //   1. Codex sends hosted tools (web_search, ...) but the platform only accepts
 //      client-executed `function` / `custom` tools -> request rejected.
 //   2. Any `reasoning.effort` value makes the platform return HTTP 400.
+//   3. Request bodies above roughly 1-2 MB are rejected with HTTP 413, which a
+//      thread hits as soon as the agent looks at a few images it generated.
 // It also keeps the real API key on the server side: Codex only ever sees a
 // random per-boot token that is useless outside this container.
 import crypto from 'node:crypto';
@@ -43,6 +45,66 @@ export function sanitizeResponsesBody(body) {
   return { body: out, dropped };
 }
 
+const IMAGE_NOTE =
+  '[图片内容已省略：模型接口限制了请求体大小，较早查看的图片无法继续保留在上下文中。如需了解图像内容，请用代码检查生成它的数据。]';
+const OUTPUT_KEEP = 1500;
+
+const byteSize = (value) => Buffer.byteLength(JSON.stringify(value));
+
+/**
+ * The upstream API rejects large request bodies (HTTP 413). The whole thread
+ * history is re-sent on every request, so one oversized item would make a
+ * session permanently unusable. When over budget, drop the cheapest context
+ * first: images (oldest first), then the middle of long tool outputs.
+ * Returns { body, actions } - `body` is a copy when anything changed.
+ */
+export function shrinkToFit(body, maxBytes) {
+  const actions = [];
+  if (!body || !Array.isArray(body.input) || byteSize(body) <= maxBytes) return { body, actions };
+  const out = structuredClone(body);
+
+  // 1) images, oldest first
+  let images = 0;
+  outer: for (const item of out.input) {
+    for (const key of ['content', 'output']) {
+      const parts = item?.[key];
+      if (!Array.isArray(parts)) continue;
+      for (let i = 0; i < parts.length; i++) {
+        if (parts[i]?.type !== 'input_image') continue;
+        parts[i] = { type: 'input_text', text: IMAGE_NOTE };
+        images++;
+        if (byteSize(out) <= maxBytes) break outer;
+      }
+    }
+  }
+  if (images) actions.push(`images:${images}`);
+
+  // 2) long tool outputs, oldest first
+  if (byteSize(out) > maxBytes) {
+    let outputs = 0;
+    const clip = (text) =>
+      `${text.slice(0, OUTPUT_KEEP)}\n…[中间 ${text.length - OUTPUT_KEEP * 2} 个字符因请求体大小限制被省略]…\n${text.slice(-OUTPUT_KEEP)}`;
+    for (const item of out.input) {
+      if (!item || !/_output$/.test(item.type || '')) continue;
+      if (typeof item.output === 'string' && item.output.length > OUTPUT_KEEP * 3) {
+        item.output = clip(item.output);
+        outputs++;
+      } else if (Array.isArray(item.output)) {
+        for (const part of item.output) {
+          if (typeof part?.text === 'string' && part.text.length > OUTPUT_KEEP * 3) {
+            part.text = clip(part.text);
+            outputs++;
+          }
+        }
+      }
+      if (outputs && byteSize(out) <= maxBytes) break;
+    }
+    if (outputs) actions.push(`tool_outputs:${outputs}`);
+  }
+
+  return { body: out, actions };
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -67,11 +129,11 @@ function isLoopback(req) {
 }
 
 /**
- * @param {{ baseUrl: string, apiKey: string, log?: (msg: string) => void }} opts
+ * @param {{ baseUrl: string, apiKey: string, maxBodyBytes?: number, log?: (msg: string) => void }} opts
  * @returns {{ token: string, handler: (req, res) => Promise<void> }}
  *   `handler` expects req.url to be the path *below* the mount point (e.g. "/responses").
  */
-export function createLlmProxy({ baseUrl, apiKey, log = () => {} }) {
+export function createLlmProxy({ baseUrl, apiKey, maxBodyBytes = 1_000_000, log = () => {} }) {
   const token = crypto.randomBytes(24).toString('hex');
   const seenDrops = new Set();
 
@@ -105,7 +167,15 @@ export function createLlmProxy({ baseUrl, apiKey, log = () => {} }) {
               log(`[llm-proxy] stripping unsupported field for upstream: ${d}`);
             }
           }
-          payload = Buffer.from(JSON.stringify(body));
+          const before = byteSize(body);
+          const fitted = shrinkToFit(body, maxBodyBytes);
+          if (fitted.actions.length) {
+            log(
+              `[llm-proxy] request ${Math.round(before / 1024)} KB over the ${Math.round(maxBodyBytes / 1024)} KB budget; ` +
+                `trimmed ${fitted.actions.join(', ')} -> ${Math.round(byteSize(fitted.body) / 1024)} KB`,
+            );
+          }
+          payload = Buffer.from(JSON.stringify(fitted.body));
         }
       }
 
