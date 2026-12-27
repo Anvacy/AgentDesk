@@ -58,7 +58,7 @@ function Item({ item, live, onOpenFile }) {
       return <CommandItem item={item} live={live} />;
     case 'file_change':
       return (
-        <div className="step files">
+        <div className="step file-change">
           <span className="step-icon">✎</span>
           <span className="step-label">修改文件</span>
           <div className="chips">
