@@ -1,17 +1,4 @@
 [boot] AgentDesk listening on http://localhost:3000 (model: linext-5.3-luna)
 [boot] agent CLI: codex-cli 0.180.0
 [llm-proxy] stripping unsupported field for upstream: tool:namespace
-[llm-proxy] request 2280 KB over the 977 KB budget; trimmed images:9 -> 684 KB
-[llm-proxy] request 2293 KB over the 977 KB budget; trimmed images:9 -> 698 KB
-[llm-proxy] request 2298 KB over the 977 KB budget; trimmed images:9 -> 703 KB
-[llm-proxy] request 2309 KB over the 977 KB budget; trimmed images:9 -> 713 KB
-[llm-proxy] request 2319 KB over the 977 KB budget; trimmed images:9 -> 723 KB
-[llm-proxy] request 2326 KB over the 977 KB budget; trimmed images:9 -> 731 KB
-[llm-proxy] request 2337 KB over the 977 KB budget; trimmed images:9 -> 742 KB
-[llm-proxy] request 2340 KB over the 977 KB budget; trimmed images:9 -> 744 KB
-[llm-proxy] request 2364 KB over the 977 KB budget; trimmed images:9 -> 769 KB
-[llm-proxy] request 2372 KB over the 977 KB budget; trimmed images:9 -> 776 KB
-[llm-proxy] request 2374 KB over the 977 KB budget; trimmed images:9 -> 778 KB
-[llm-proxy] request 2384 KB over the 977 KB budget; trimmed images:9 -> 788 KB
-[boot] AgentDesk listening on http://localhost:3000 (model: linext-5.3-luna)
-[boot] agent CLI: codex-cli 0.180.0
+[llm-proxy] request 2386 KB over the 977 KB budget; trimmed images:9 -> 790 KB

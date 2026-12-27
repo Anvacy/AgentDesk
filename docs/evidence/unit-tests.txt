@@ -49,10 +49,15 @@ ok 10 - shrinkToFit trims the middle of long tool outputs when images are not en
   ---
   type: 'test'
   ...
-1..10
-# tests 10
+# Subtest: shrinkToFit compresses the oldest items of a long text-only history
+ok 11 - shrinkToFit compresses the oldest items of a long text-only history
+  ---
+  type: 'test'
+  ...
+1..11
+# tests 11
 # suites 0
-# pass 10
+# pass 11
 # fail 0
 # cancelled 0
 # skipped 0

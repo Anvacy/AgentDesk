@@ -143,3 +143,36 @@ test('shrinkToFit trims the middle of long tool outputs when images are not enou
   assert.ok(out.input[0].output.length < 4000);
   assert.equal(out.input[1].content[0].text, 'keep me');
 });
+
+test('shrinkToFit compresses the oldest items of a long text-only history', () => {
+  const script = 'cat > analysis.py <<EOF\n' + 'print(1)\n'.repeat(1500) + 'EOF';
+  const input = [
+    { type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'RULES ' + 'r'.repeat(3000) }] },
+    { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'TASK ' + 't'.repeat(3000) }] },
+  ];
+  for (let i = 0; i < 30; i++) {
+    input.push({ type: 'reasoning', id: `r${i}`, encrypted_content: 'e'.repeat(200) });
+    input.push({ type: 'function_call', call_id: `c${i}`, name: 'shell', arguments: JSON.stringify({ command: ['bash', '-lc', script] }) });
+    input.push({ type: 'function_call_output', call_id: `c${i}`, output: `OUT${i} ` + 'o'.repeat(4000) });
+    input.push({ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: `step ${i} ` + 'm'.repeat(2000) }] });
+  }
+  const body = { model: 'm', input };
+  const budget = 300_000;
+  assert.ok(Buffer.byteLength(JSON.stringify(body)) > budget * 2);
+
+  const { body: out, actions } = shrinkToFit(body, budget);
+  assert.equal(actions.length, 1);
+  assert.match(actions[0], /^old_items:\d+$/);
+  const trimmedItems = Number(actions[0].split(':')[1]);
+  assert.ok(trimmedItems > 0 && trimmedItems < 84, 'stops as soon as the request fits');
+  assert.ok(Buffer.byteLength(JSON.stringify(out)) <= budget);
+  assert.equal(out.input.length, input.length, 'no item is removed, so tool calls stay paired with outputs');
+  assert.deepEqual(out.input[0], input[0], 'instructions are kept');
+  assert.deepEqual(out.input[1], input[1], 'the opening request is kept');
+  assert.deepEqual(out.input.slice(-8), input.slice(-8), 'the most recent exchange is kept');
+  const firstCall = out.input[3];
+  const args = JSON.parse(firstCall.arguments); // still valid JSON
+  assert.ok(args.command[2].startsWith('cat > analysis.py') && args.command[2].endsWith('EOF'));
+  assert.ok(args.command[2].length < 1000);
+  assert.equal(out.input[2].encrypted_content, input[2].encrypted_content, 'reasoning items are untouched');
+});

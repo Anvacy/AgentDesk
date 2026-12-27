@@ -55,7 +55,8 @@ const byteSize = (value) => Buffer.byteLength(JSON.stringify(value));
  * The upstream API rejects large request bodies (HTTP 413). The whole thread
  * history is re-sent on every request, so one oversized item would make a
  * session permanently unusable. When over budget, drop the cheapest context
- * first: images (oldest first), then the middle of long tool outputs.
+ * first: images (oldest first), then the middle of long tool outputs, then long
+ * text inside the oldest items of the thread.
  * Returns { body, actions } - `body` is a copy when anything changed.
  */
 export function shrinkToFit(body, maxBytes) {
@@ -102,7 +103,95 @@ export function shrinkToFit(body, maxBytes) {
     if (outputs) actions.push(`tool_outputs:${outputs}`);
   }
 
+  // 3) still too big: the history itself is long (Codex already caps each tool
+  //    output at ~4 KB, but big heredoc scripts in commands and many turns add up).
+  //    Compress long text inside the oldest items, keeping instructions and the
+  //    most recent exchange intact.
+  let size = byteSize(out);
+  if (size > maxBytes) {
+    let items = 0;
+    const end = out.input.length - PROTECT_TAIL;
+    for (let i = PROTECT_HEAD; i < end && size > maxBytes; i++) {
+      const item = out.input[i];
+      if (!item || item.type === 'reasoning' || item.role === 'developer' || item.role === 'system') continue;
+      const before = byteSize(item);
+      let changed = false;
+      if (typeof item.arguments === 'string') {
+        // Tool-call arguments must stay valid JSON: clip the strings inside.
+        try {
+          const [value, clipped] = clipDeep(JSON.parse(item.arguments));
+          if (clipped) {
+            item.arguments = JSON.stringify(value);
+            changed = true;
+          }
+        } catch {
+          // not JSON - leave untouched
+        }
+      }
+      for (const key of ['output', 'input']) {
+        const clipped = clipText(item[key]);
+        if (clipped !== null) {
+          item[key] = clipped;
+          changed = true;
+        }
+      }
+      for (const key of ['content', 'output']) {
+        if (!Array.isArray(item[key])) continue;
+        for (const part of item[key]) {
+          const clipped = part && part.type !== 'input_image' ? clipText(part.text) : null;
+          if (clipped !== null) {
+            part.text = clipped;
+            changed = true;
+          }
+        }
+      }
+      if (changed) {
+        items++;
+        size -= before - byteSize(item);
+      }
+    }
+    if (items) actions.push(`old_items:${items}`);
+  }
+
   return { body: out, actions };
+}
+
+const PROTECT_HEAD = 2; // instructions / environment context at the start of the thread
+const PROTECT_TAIL = 8; // the most recent exchange
+const DEEP_KEEP = 300;
+
+/** Middle-clip a long string; null when it is short enough to keep. */
+function clipText(text) {
+  if (typeof text !== 'string' || text.length <= DEEP_KEEP * 3) return null;
+  return `${text.slice(0, DEEP_KEEP)}\n…[中间 ${text.length - DEEP_KEEP * 2} 个字符因请求体大小限制被省略]…\n${text.slice(-DEEP_KEEP)}`;
+}
+
+/** Clip every long string inside a JSON value. Returns [value, changed]. */
+function clipDeep(value) {
+  if (typeof value === 'string') {
+    const clipped = clipText(value);
+    return clipped === null ? [value, false] : [clipped, true];
+  }
+  if (Array.isArray(value)) {
+    let changed = false;
+    const out = value.map((v) => {
+      const [next, c] = clipDeep(v);
+      changed = changed || c;
+      return next;
+    });
+    return [out, changed];
+  }
+  if (value && typeof value === 'object') {
+    let changed = false;
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      const [next, c] = clipDeep(v);
+      out[k] = next;
+      changed = changed || c;
+    }
+    return [out, changed];
+  }
+  return [value, false];
 }
 
 function readBody(req) {
