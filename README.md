@@ -4,6 +4,16 @@
 
 ![工作台界面](docs/evidence/02-code-task-preview.jpg)
 
+## 交付清单
+
+| 题目要求 | 对应内容 |
+|---|---|
+| 接入一种真实的 Agent CLI，通过 Docker 构建和启动，提供浏览器入口 | OpenAI Codex CLI 0.180.0；[`Dockerfile`](Dockerfile) + [`docker-compose.yml`](docker-compose.yml)；`http://localhost:3000` |
+| 完整源码和 README（配置、启动、使用方式、已知限制） | 本文件；设计取舍见 [docs/DESIGN.md](docs/DESIGN.md) |
+| 演示材料：一次代码开发任务、一次日常工作任务、后续交流、多会话 | [demo/](demo/)（演示脚本、输入数据、录屏）；逐步截图见 [docs/EVIDENCE.md](docs/EVIDENCE.md) 第 1、2、4 节 |
+| 实际运行结果及验证证据 | [docs/EVIDENCE.md](docs/EVIDENCE.md)；原始事件日志、成果文件、37 项边界实测、单元测试输出在 [docs/evidence/](docs/evidence/) |
+| 凭据通过环境变量使用，不提交到仓库 | `.env`（已被 `.gitignore` 排除）；密钥只在服务端代理中使用，见“设计与取舍” |
+
 ## 快速开始
 
 需要：Docker（含 Compose）。
