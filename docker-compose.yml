@@ -1,0 +1,16 @@
+services:
+  agentdesk:
+    build: .
+    image: agentdesk:latest
+    container_name: agentdesk
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file: .env
+    environment:
+      PORT: "3000"
+    volumes:
+      - agentdesk-data:/data
+    restart: unless-stopped
+
+volumes:
+  agentdesk-data:
